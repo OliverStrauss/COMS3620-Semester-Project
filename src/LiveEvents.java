@@ -256,7 +256,7 @@ public class LiveEvents extends Department {
 
     // the bank has to cover the invoice once the ticket revenue is in
     private void finishSettlement(List<Event> events, Event event, long invoiceCents) {
-        FinanceDepartment finance = FinanceDepartment.getInstance();
+        FinanceFacade finance = FinanceFacade.getInstance();
         long revenue = event.revenueCents();
         long balance = Math.round(finance.getCurrentBalance() * 100);
         if (balance + revenue < invoiceCents) {
