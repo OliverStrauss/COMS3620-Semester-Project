@@ -1,3 +1,4 @@
+# id,showId,eventId,airDate,startTime,status,viewers
 1,2,10,2026-10-30,20:00,AIRED,2100000
 2,3,11,2026-10-27,20:00,AIRED,650000
 3,1,5,2026-10-26,20:00,AIRED,1800000

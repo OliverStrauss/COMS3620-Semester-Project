@@ -15,8 +15,6 @@ import java.util.List;
  */
 public class Event {
     public static final String FILE = "Data/Events.txt";
-    private static final List<Object> HEADER = List.of("id", "name", "type", "brand", "date", "city",
-        "venueId", "showId", "costCents", "status", "invoiceCents");
 
     public enum Type {
         WEEKLY_TV(8000, 6_500_000, 6),
@@ -257,7 +255,7 @@ public class Event {
         if (!new File(FILE).exists()) return events;
 
         for (ArrayList<Object> row : CsvParser.parsecsv(FILE)) {
-            if (row.get(0) == null || row.get(0).equals("id")) continue;
+            if (row.get(0) == null) continue;
             events.add(fromRow(row));
         }
         return events;
@@ -265,7 +263,6 @@ public class Event {
 
     public static void saveAll(List<Event> events) throws IOException {
         List<List<Object>> rows = new ArrayList<>();
-        rows.add(HEADER);
         for (Event e : events) {
             rows.add(e.toRow());
         }

@@ -58,15 +58,21 @@ public class CsvWriter {
 
     /**
      * Replaces the whole file with these rows. Use for edits and deletes.
+     * Keeps the "#" header lines at the top of the file, which CsvParser skips.
      * @param path file path, like "Data/Contracts.txt"
      * @param rows every row the file should contain
      */
     public static void writeAll(String path, List<? extends List<?>> rows) throws IOException {
         Path p = Path.of(path);
-        if (p.getParent() != null) {
+        StringBuilder text = new StringBuilder();
+        if (Files.exists(p)) {
+            for (String line : Files.readAllLines(p)) {
+                if (!line.startsWith("#")) break;
+                text.append(line).append('\n');
+            }
+        } else if (p.getParent() != null) {
             Files.createDirectories(p.getParent());
         }
-        StringBuilder text = new StringBuilder();
         for (List<?> row : rows) {
             text.append(toCsvLine(row)).append('\n');
         }
@@ -89,6 +95,14 @@ public class CsvWriter {
                 || !read.get(1).get(2).equals("Enjoys \"automation\" testing")
                 || !read.get(2).get(2).equals("appended")) {
             throw new AssertionError("Round trip failed: " + read);
+        }
+
+        // Header line survives writeAll and is skipped by the parser
+        Files.writeString(Path.of(path), "# id,name,note\n1,a,b\n");
+        writeAll(path, List.of(List.of(2, "c", "d")));
+        if (!Files.readString(Path.of(path)).equals("# id,name,note\n2,c,d\n")
+                || CsvParser.parsecsv(path).size() != 1) {
+            throw new AssertionError("Header not kept: " + Files.readString(Path.of(path)));
         }
         Files.delete(Path.of(path));
         System.out.println("CsvWriter round trip ok");

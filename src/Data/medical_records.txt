@@ -1,3 +1,4 @@
+# wrestlerId,injury,isInjured,startDate,endDate
 1,Test injury,false,2026-11-03,2026-11-03
 2,Concussion,false,2026-06-14,2026-07-05
 4,Torn Rotator Cuff,false,2026-10-12,2026-11-04

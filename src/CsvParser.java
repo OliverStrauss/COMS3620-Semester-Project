@@ -55,6 +55,7 @@ public class CsvParser {
 
             while (reader.hasNextLine()) {
                 String data = reader.nextLine();
+                if (data.startsWith("#")) continue; // header comment, like "# id,name,status"
                 StringBuilder currentField = new StringBuilder();
                 ArrayList<Object> res = new ArrayList<>();
                 boolean inQuotes = false;
