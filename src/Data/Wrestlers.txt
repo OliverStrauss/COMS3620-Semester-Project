@@ -1,3 +1,4 @@
+# id,legalName,ringName,brand,status,medicalClearance
 1,Oliver,Olliver the Destroyer,RAW,ACTIVE,true
 2,Marcus Reed,The Titan,RAW,ACTIVE,true
 3,Lena Cho,Lightning Lena,SMACKDOWN,ACTIVE,true

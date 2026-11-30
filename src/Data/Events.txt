@@ -1,4 +1,4 @@
-id,name,type,brand,date,city,venueId,showId,costCents,status,invoiceCents
+# id,name,type,brand,date,city,venueId,showId,costCents,status,invoiceCents
 1,Raw - Boston,WEEKLY_TV,RAW,2026-11-09,Boston,1,1,6000000,SCHEDULED,0
 2,SmackDown - Chicago,WEEKLY_TV,SMACKDOWN,2026-11-13,Chicago,2,2,3000000,COMPLETED,3000000
 3,NXT - Orlando,WEEKLY_TV,NXT,2026-11-10,Orlando,3,3,2500000,SCHEDULED,0

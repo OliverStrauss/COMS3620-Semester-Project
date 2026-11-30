@@ -1,3 +1,4 @@
+# id,eventId,buyerName,section,price,purchaseDate,status
 1,1,Oliver,UPPER_BOWL,45,2026-11-04
 2,1,Ava Martinez,FLOOR,150,2026-10-20
 3,1,Ben Ortiz,LOWER_BOWL,90,2026-10-20
