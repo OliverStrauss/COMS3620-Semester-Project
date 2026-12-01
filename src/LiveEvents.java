@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-public class LiveEventsDepartment extends Department {
+public class LiveEvents extends Department {
 
-    public LiveEventsDepartment() {
+    public LiveEvents() {
         super("Live Events");
     }
 

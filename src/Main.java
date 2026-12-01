@@ -6,12 +6,12 @@ public class Main {
     private static final List<Department> DEPARTMENTS = List.of(
 
 
-            new TVShowsDepartment(),
+            new TVShows(),
 
             new TalentDepartment(),
             new CreativeDepartment(),
-            new TicketingDepartment(),
-            new LiveEventsDepartment(),
+            new Ticketing(),
+            new LiveEvents(),
             MedicalDepartment.getInstance(),
             FinanceDepartment.getInstance()
     );
