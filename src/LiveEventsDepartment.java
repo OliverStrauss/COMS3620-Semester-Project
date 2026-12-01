@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-public class LiveEvents extends Department {
+public class LiveEventsDepartment extends Department {
 
-    public LiveEvents() {
+    public LiveEventsDepartment() {
         super("Live Events");
     }
 
@@ -31,7 +31,7 @@ public class LiveEvents extends Department {
     private void createLiveEvent(Scanner in) {
         String name = askText(in, "Event name: ", null);
         Event.Type type = askOption(in, "Type", Event.Type.values());
-        Wrestler.Brand brand = askOption(in, "Brand", Wrestler.Brand.values());
+        Brand brand = askOption(in, "Brand", Brand.values());
         Integer showId = type == Event.Type.WEEKLY_TV ? askShowId(in, brand) : null;
         LocalDate date = askDateNotPast(in, "Date (YYYY-MM-DD): ", null);
         String city = askText(in, "City: ", null);
@@ -60,7 +60,7 @@ public class LiveEvents extends Department {
     }
 
     // draft is null for a new event
-    private void planEvent(Scanner in, Event draft, String name, Event.Type type, Wrestler.Brand brand,
+    private void planEvent(Scanner in, Event draft, String name, Event.Type type, Brand brand,
                            Integer showId, LocalDate date, String city) {
         List<Integer> rejected = new ArrayList<>();
 
@@ -128,7 +128,7 @@ public class LiveEvents extends Department {
     }
 
     // The ID of the brand's TV show this event tapes, or null if the brand has no shows
-    private Integer askShowId(Scanner in, Wrestler.Brand brand) {
+    private Integer askShowId(Scanner in, Brand brand) {
         List<Show> shows = new ArrayList<>();
         for (Show s : Show.loadAll()) {
             if (s.getBrand() == brand) shows.add(s);
@@ -159,7 +159,7 @@ public class LiveEvents extends Department {
     }
 
     // A resumed draft keeps its ID and is replaced in the file
-    private void saveEvent(Event draft, String name, Event.Type type, Wrestler.Brand brand, LocalDate date, String city,
+    private void saveEvent(Event draft, String name, Event.Type type, Brand brand, LocalDate date, String city,
                            int venueId, Integer showId, long cost, Event.Status status) {
         int id = draft == null ? IdGenerator.nextId(Event.FILE) : draft.getId();
         Event event = new Event(id, name, type, brand, date, city, venueId, showId, cost, status);

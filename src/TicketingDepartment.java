@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-public class Ticketing extends Department {
+public class TicketingDepartment extends Department {
 
-    public Ticketing() {
+    public TicketingDepartment() {
         super("Ticketing");
     }
 

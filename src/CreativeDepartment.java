@@ -14,7 +14,7 @@ public class CreativeDepartment extends Department {
 
     @Override
     protected List<String> getUseCases() {
-        return List.of("Book Match", "View Matches", "View Storylines");
+        return List.of("Book Match", "View Matches", "View Storylines", "Conclude Storyline");
     }
 
     @Override
@@ -23,7 +23,55 @@ public class CreativeDepartment extends Department {
             case 0 -> bookMatch(in);
             case 1 -> viewMatches();
             case 2 -> viewStorylines();
+            case 3 -> concludeStoryline(in);
         }
+    }
+
+    // Conclude Storyline use case: ends an ACTIVE storyline so no more matches can be booked under it
+    private void concludeStoryline(Scanner in) {
+        List<Storyline> active = Storyline.getActive();
+        if (active.isEmpty()) {
+            System.out.println("No active storylines.");
+            return;
+        }
+        Storyline s = askOption(in, "Storyline to conclude", active.toArray(new Storyline[0]));
+        if (askOption(in, "Conclude \"" + s.getName() + "\"", new String[]{"Yes", "No"}).equals("No")) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        System.out.println(saveConcluded(s.getId()));
+    }
+
+    // Marks the storyline CONCLUDED. Refused while it still has a booked match today or later,
+    // since that match would be left pointing at a finished storyline
+    private String saveConcluded(int storylineId) {
+        List<Storyline> storylines = Storyline.loadAll();
+        int index = -1;
+        for (int i = 0; i < storylines.size(); i++) {
+            if (storylines.get(i).getId() == storylineId) index = i;
+        }
+        if (index < 0) return "No storyline with ID " + storylineId + ".";
+        Storyline s = storylines.get(index);
+        if (s.getStatus() != Storyline.Status.ACTIVE) return s.getName() + " is already concluded.";
+
+        int upcoming = 0;
+        for (Match m : Match.loadAll()) {
+            if (m.getStorylineId() != storylineId || m.getStatus() != Match.Status.BOOKED) continue;
+            Event e = Event.findById(m.getEventId());
+            if (e != null && !e.hasPassed()) upcoming++;
+        }
+        if (upcoming > 0) {
+            return s.getName() + " still has " + upcoming + " upcoming match(es). Conclude it after they're wrestled.";
+        }
+
+        Storyline concluded = new Storyline(s.getId(), s.getName(), Storyline.Status.CONCLUDED);
+        storylines.set(index, concluded);
+        try {
+            Storyline.saveAll(storylines);
+        } catch (IOException e) {
+            return "Could not save storyline: " + e.getMessage();
+        }
+        return "Concluded " + concluded;
     }
 
     // Book Match use case. Step numbers match the spec
@@ -244,22 +292,22 @@ public class CreativeDepartment extends Department {
         LocalDate soon = today.plusDays(7);
 
         Wrestler.saveAll(List.of(
-                new Wrestler(1, "A", "Raw One", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(2, "B", "Raw Two", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(3, "C", "Smack One", Wrestler.Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true),
-                new Wrestler(4, "D", "Hurt", Wrestler.Brand.RAW, Wrestler.Status.INJURED, false),
-                new Wrestler(5, "E", "No Deal", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(6, "F", "Rookie", Wrestler.Brand.NXT, Wrestler.Status.ACTIVE, true),
-                new Wrestler(7, "G", "Smack Two", Wrestler.Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true)));
+                new Wrestler(1, "A", "Raw One", Brand.RAW, Wrestler.Status.ACTIVE, true),
+                new Wrestler(2, "B", "Raw Two", Brand.RAW, Wrestler.Status.ACTIVE, true),
+                new Wrestler(3, "C", "Smack One", Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true),
+                new Wrestler(4, "D", "Hurt", Brand.RAW, Wrestler.Status.ACTIVE, false),
+                new Wrestler(5, "E", "No Deal", Brand.RAW, Wrestler.Status.ACTIVE, true),
+                new Wrestler(6, "F", "Rookie", Brand.NXT, Wrestler.Status.ACTIVE, true),
+                new Wrestler(7, "G", "Smack Two", Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true)));
         List<Contract> contracts = new ArrayList<>();
         for (int id : new int[]{1, 2, 3, 4, 6, 7}) { // 5 has no contract
             contracts.add(new Contract(id, id, 1000, today, today.plusYears(1)));
         }
         Contract.saveAll(contracts);
         Event.saveAll(List.of(
-                new Event(1, "Raw", Event.Type.WEEKLY_TV, Wrestler.Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
-                new Event(2, "Big PLE", Event.Type.PREMIUM_LIVE_EVENT, Wrestler.Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
-                new Event(3, "SmackDown", Event.Type.WEEKLY_TV, Wrestler.Brand.SMACKDOWN, soon, "Chicago", 0, null, 0, Event.Status.SCHEDULED)));
+                new Event(1, "Raw", Event.Type.WEEKLY_TV, Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
+                new Event(2, "Big PLE", Event.Type.PREMIUM_LIVE_EVENT, Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
+                new Event(3, "SmackDown", Event.Type.WEEKLY_TV, Brand.SMACKDOWN, soon, "Chicago", 0, null, 0, Event.Status.SCHEDULED)));
 
         check(ids(c.eligibleWrestlers(Event.findById(1))).equals(List.of(1, 2)), "weekly TV: own brand only, injured and no contract left out");
         check(ids(c.eligibleWrestlers(Event.findById(2))).equals(List.of(1, 2, 3, 7)), "PLE: whole main roster, no NXT");
@@ -285,6 +333,14 @@ public class CreativeDepartment extends Department {
         }
         check(c.eventProblem(3).contains("full"), "card full");
         check(c.saveMatch(3, 3, 7, Match.Type.SINGLES, null, null, 3).contains("full"), "full card refused");
+
+        check(c.saveConcluded(1).contains("upcoming"), "storyline with upcoming match can't conclude");
+        Storyline.saveAll(List.of(Storyline.findById(1), new Storyline(2, "Done Feud", Storyline.Status.ACTIVE)));
+        check(c.saveConcluded(2).startsWith("Concluded"), "storyline with no upcoming matches concludes");
+        check(Storyline.findById(2).getStatus() == Storyline.Status.CONCLUDED, "CONCLUDED saved");
+        check(Storyline.findById(1).getStatus() == Storyline.Status.ACTIVE, "other storylines untouched");
+        check(c.saveConcluded(2).contains("already"), "can't conclude twice");
+        check(c.saveConcluded(99).contains("No storyline"), "missing storyline");
 
         System.out.println("CreativeDepartment ok");
     }

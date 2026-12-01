@@ -5,14 +5,14 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Scanner;
 
-public class TVShows extends Department {
+public class TVShowsDepartment extends Department {
 
     // H instead of HH so 9:00 works as well as 09:00
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("H:mm");
 
     private final BroadcastSchedule schedule = new BroadcastSchedule();
 
-    public TVShows() {
+    public TVShowsDepartment() {
         super("TV Shows");
     }
 

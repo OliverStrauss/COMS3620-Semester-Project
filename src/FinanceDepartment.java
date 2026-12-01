@@ -13,7 +13,7 @@ public class FinanceDepartment extends Department{
     private static final String CSV_FILE_PATH = "Data/TransactionLog.txt";
 
     private FinanceDepartment() {
-        super("Finance Department");
+        super("Finance");
     }
 
     public static FinanceDepartment getInstance() {
