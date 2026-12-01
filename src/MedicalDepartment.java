@@ -9,6 +9,13 @@ public class MedicalDepartment extends Department {
     private static Map<Integer, List<Injury>> wrestlerInjuries = null;
     private static final String CSV_FILE_PATH = "Data/medical_records.txt";
 
+    // Subject: Medical tells listeners when a wrestler's clearance changes
+    private static final List<MedicalListener> listeners = new ArrayList<>();
+
+    public static void subscribe(MedicalListener listener) {
+        listeners.add(listener);
+    }
+
     // Private constructor matching the pattern of other departments
     private MedicalDepartment() {
         super("Medical");
@@ -220,6 +227,7 @@ public class MedicalDepartment extends Department {
 
     // Cleared only when the wrestler has no open injuries
     public static void syncClearance(Wrestler wrestler) {
+        boolean wasCleared = wrestler.hasMedicalClearance();
         ensureLogIsLoaded();
 
         List<Injury> injuries = wrestlerInjuries.get(wrestler.getId());
@@ -236,6 +244,10 @@ public class MedicalDepartment extends Department {
 
         wrestler.setMedicalClearance(!currentlyInjured);
         saveClearance(wrestler);
+
+        if (wasCleared != wrestler.hasMedicalClearance()) {
+            for (MedicalListener l : listeners) l.clearanceChanged(wrestler);
+        }
     }
 
 

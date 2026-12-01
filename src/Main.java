@@ -3,20 +3,13 @@ import java.util.Scanner;
 
 public class Main {
     // Add each new Department subclass here
+    private static final CreativeDepartment CREATIVE = new CreativeDepartment();
     private static final List<Department> DEPARTMENTS = List.of(
-
-
-            new TVShows(),
-
-            new TalentDepartment(),
-            new CreativeDepartment(),
-            new Ticketing(),
-            new LiveEvents(),
-            MedicalDepartment.getInstance(),
-            FinanceDepartment.getInstance()
-    );
+            new TVShows(), new TalentDepartment(), CREATIVE, new Ticketing(), new LiveEvents(),
+            MedicalDepartment.getInstance(), FinanceDepartment.getInstance());
 
     public static void main(String[] args) {
+        MedicalDepartment.subscribe(CREATIVE); // Observer wiring: Creative hears Medical clearance changes
         Scanner in = new Scanner(System.in);
         clearScreen();
         System.out.println("Welcome to the WWE Management System!");

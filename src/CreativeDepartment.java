@@ -7,9 +7,33 @@ import java.util.List;
 import java.util.Scanner;
 
 // Creative department: Book Match, View Matches and View Storylines.
-public class CreativeDepartment extends Department {
+public class CreativeDepartment extends Department implements MedicalListener {
     public CreativeDepartment() {
         super("Creative");
+    }
+
+    // Observer: Medical took away clearance, so pull this wrestler from cards that haven't happened
+    @Override
+    public void clearanceChanged(Wrestler wrestler) {
+        if (wrestler.hasMedicalClearance()) return; // only losing clearance matters
+        List<Match> all = Match.loadAll();
+        int pulled = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Match m = all.get(i);
+            Event e = Event.findById(m.getEventId());
+            if (m.getStatus() != Match.Status.BOOKED || !m.involves(wrestler.getId())
+                    || e == null || e.hasPassed()) continue;
+            all.set(i, new Match(m.getId(), m.getEventId(), m.getWrestler1Id(), m.getWrestler2Id(),
+                    m.getType(), m.getStorylineId(), m.getWinnerId(), Match.Status.PULLED));
+            pulled++;
+        }
+        if (pulled == 0) return;
+        try {
+            Match.saveAll(all);
+            System.out.println("Creative pulled " + pulled + " match(es) for " + wrestler.getRingName() + ".");
+        } catch (IOException ex) {
+            System.out.println("Could not pull matches: " + ex.getMessage());
+        }
     }
 
     @Override
