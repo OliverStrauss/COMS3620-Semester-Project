@@ -1,5 +1,6 @@
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -158,7 +159,8 @@ public class Match {
                 type,
                 storylineId == 0 ? "One-off" : storyline == null ? "Storyline #" + storylineId : storyline.getName(),
                 winnerId == 0 ? "NO_CONTEST" : "Winner: " + ringName(winnerId),
-                status);
+                // Derived, not stored: a BOOKED match whose event date has passed has been wrestled
+                status == Status.BOOKED && event != null && event.getDate().isBefore(LocalDate.now()) ? "COMPLETED" : status);
     }
 
     // Ring name for display, or #id if the wrestler is gone from the file
