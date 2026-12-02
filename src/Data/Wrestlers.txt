@@ -7,7 +7,7 @@
 6,Grant Mercer,The Iron Giant,RAW,ACTIVE,true
 7,Priya Nair,Priya the Phoenix,RAW,ACTIVE,true
 8,Tyler Brooks,Trailblazer Tyler,NXT,ACTIVE,false
-9,Kenji Watanabe,The Silent Storm,SMACKDOWN,ACTIVE,true
+9,Kenji Watanabe,The Silent Storm,SMACKDOWN,ACTIVE,false
 10,Nadia Volkova,The Ice Queen,RAW,ACTIVE,true
 11,Jamal Carter,Big Jam,SMACKDOWN,ACTIVE,false
 12,Owen Fletcher,Rowdy Owen,NXT,ACTIVE,true
