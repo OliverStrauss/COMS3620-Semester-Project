@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 
-// Creative department: Book Match, View Matches and View Storylines.
+// Creative department: Book Match, View Matches, View Storylines and Conclude Storyline.
 public class CreativeDepartment extends Department {
     public CreativeDepartment() {
         super("Creative");
@@ -14,7 +14,7 @@ public class CreativeDepartment extends Department {
 
     @Override
     protected List<String> getUseCases() {
-        return List.of("Book Match", "View Matches", "View Storylines");
+        return List.of("Book Match", "View Matches", "View Storylines", "Conclude Storyline");
     }
 
     @Override
@@ -23,7 +23,55 @@ public class CreativeDepartment extends Department {
             case 0 -> bookMatch(in);
             case 1 -> viewMatches();
             case 2 -> viewStorylines();
+            case 3 -> concludeStoryline(in);
         }
+    }
+
+    // Conclude Storyline use case: ends an ACTIVE storyline so no more matches can be booked under it
+    private void concludeStoryline(Scanner in) {
+        List<Storyline> active = Storyline.getActive();
+        if (active.isEmpty()) {
+            System.out.println("No active storylines.");
+            return;
+        }
+        Storyline s = askOption(in, "Storyline to conclude", active.toArray(new Storyline[0]));
+        if (askOption(in, "Conclude \"" + s.getName() + "\"", new String[]{"Yes", "No"}).equals("No")) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        System.out.println(saveConcluded(s.getId()));
+    }
+
+    // Marks the storyline CONCLUDED. Refused while it still has a booked match today or later,
+    // since that match would be left pointing at a finished storyline
+    private String saveConcluded(int storylineId) {
+        List<Storyline> storylines = Storyline.loadAll();
+        int index = -1;
+        for (int i = 0; i < storylines.size(); i++) {
+            if (storylines.get(i).getId() == storylineId) index = i;
+        }
+        if (index < 0) return "No storyline with ID " + storylineId + ".";
+        Storyline s = storylines.get(index);
+        if (s.getStatus() != Storyline.Status.ACTIVE) return s.getName() + " is already concluded.";
+
+        int upcoming = 0;
+        for (Match m : Match.loadAll()) {
+            if (m.getStorylineId() != storylineId || m.getStatus() != Match.Status.BOOKED) continue;
+            Event e = Event.findById(m.getEventId());
+            if (e != null && !e.hasPassed()) upcoming++;
+        }
+        if (upcoming > 0) {
+            return s.getName() + " still has " + upcoming + " upcoming match(es). Conclude it after they're wrestled.";
+        }
+
+        Storyline concluded = new Storyline(s.getId(), s.getName(), Storyline.Status.CONCLUDED);
+        storylines.set(index, concluded);
+        try {
+            Storyline.saveAll(storylines);
+        } catch (IOException e) {
+            return "Could not save storyline: " + e.getMessage();
+        }
+        return "Concluded " + concluded;
     }
 
     // Book Match use case. Step numbers match the spec
