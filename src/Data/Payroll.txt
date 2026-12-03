@@ -1,1 +1,1 @@
-# contractId,periodStart,kind,amount
+# contractId,weekStart,amount
