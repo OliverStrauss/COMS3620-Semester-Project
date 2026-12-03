@@ -70,7 +70,9 @@ public class FinanceDepartment extends Department{
             "Withdraw Funds",
             "View All Transactions",
             "View Transaction by ID",
-            "Log Past Transaction"
+            "Log Past Transaction",
+            "Run Weekly Payroll",
+            "Contract Year Review"
         );
     }
 
@@ -82,6 +84,8 @@ public class FinanceDepartment extends Department{
             case 2 -> uiViewAllTransactions();
             case 3 -> uiViewTransactionById(in);
             case 4 -> uiLogPastTransaction(in);
+            case 5 -> uiRunPayroll(in);
+            case 6 -> uiContractYearReview(in);
             default -> System.out.println("Invalid choice.");
         }
     }
@@ -207,6 +211,63 @@ public class FinanceDepartment extends Department{
         }
     }
 
+    // Pays one week of every contract's downside guarantee (see Payroll)
+    private void uiRunPayroll(Scanner in) {
+        System.out.println("\n=== RUN WEEKLY PAYROLL ===");
+        LocalDate week = Payroll.weekOf(askDate(in, "Any date in the week to pay (YYYY-MM-DD, enter for this week): ", LocalDate.now()));
+        List<Contract> due = Payroll.unpaidForWeek(week);
+        if (due.isEmpty()) {
+            System.out.println("Every contract is already paid for the week of " + week + ".");
+            return;
+        }
+        double total = 0;
+        System.out.println("Week of " + week + ":");
+        for (Contract c : due) {
+            Wrestler w = Wrestler.findById(c.getWrestlerId());
+            System.out.printf("   %-25s $%,12.2f  (contract #%d, $%,d/yr)\n",
+                    w == null ? "Wrestler #" + c.getWrestlerId() : w.getRingName(), Payroll.weeklyPay(c), c.getId(), c.getYearlySalary());
+            total += Payroll.weeklyPay(c);
+        }
+        System.out.printf("Total: $%,.2f | Bank balance: $%,.2f\n", total, getCurrentBalance());
+        if (askOption(in, "Pay " + due.size() + " contract(s)", new String[]{"Yes", "No"}).equals("No")) {
+            System.out.println("Payroll cancelled.");
+            return;
+        }
+        System.out.println(Payroll.payWeek(week));
+    }
+
+    // Shows a contract's appearance bucket for each contract year and pays any overage
+    private void uiContractYearReview(Scanner in) {
+        System.out.println("\n=== CONTRACT YEAR REVIEW ===");
+        List<Contract> contracts = Contract.loadAll();
+        if (contracts.isEmpty()) {
+            System.out.println("No contracts.");
+            return;
+        }
+        String[] labels = new String[contracts.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Contract c = contracts.get(i);
+            Wrestler w = Wrestler.findById(c.getWrestlerId());
+            labels[i] = (w == null ? "Wrestler #" + c.getWrestlerId() : w.getRingName()) + " | " + c;
+        }
+        Contract contract = contracts.get(askIndex(in, "Contract", labels));
+
+        List<Payroll.ContractYear> years = Payroll.years(contract);
+        if (years.isEmpty()) {
+            System.out.println("This contract hasn't started yet.");
+            return;
+        }
+        System.out.printf("Each match worked adds $%,d to the bucket.\n", Payroll.APPEARANCE_CREDIT);
+        boolean payable = false;
+        for (Payroll.ContractYear y : years) {
+            System.out.println("   " + y);
+            payable |= y.isPayable();
+        }
+        if (!payable) return;
+        if (askOption(in, "Pay the overage", new String[]{"Yes", "No"}).equals("Yes")) {
+            System.out.println(Payroll.payOverages(contract));
+        }
+    }
 
     // Helper for decimal currency input
     private double askPositiveDouble(Scanner in, String prompt) {
@@ -248,7 +309,9 @@ public class FinanceDepartment extends Department{
             throw new IllegalArgumentException("Withdrawal amount must be positive.");
         }
 
-        Bank.withdraw(amount);
+        if (!Bank.withdraw(amount)) {
+            return null; // insufficient funds or the bank file couldn't be written: no receipt
+        }
 
         return createAndSaveReceipt(description, amount, TransactionType.WITHDRAWAL);
     }

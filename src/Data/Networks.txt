@@ -1,5 +1,0 @@
-# id,name,targetViewers
-1,Netflix,2000000
-2,USA Network,1800000
-3,The CW,600000
-4,Peacock,400000
