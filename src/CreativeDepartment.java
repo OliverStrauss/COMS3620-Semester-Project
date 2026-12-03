@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 
-// Creative department: Book Match, View Matches and View Storylines.
+// Creative department: Book Match, View Matches, View Storylines and Conclude Storyline.
 public class CreativeDepartment extends Department implements MedicalListener {
     public CreativeDepartment() {
         super("Creative");
