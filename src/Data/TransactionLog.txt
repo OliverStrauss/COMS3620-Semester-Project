@@ -5,3 +5,4 @@
 4,test3,2026-11-16,50.0,WITHDRAWAL
 5,Ticket revenue for event #2,2026-11-17,46875.0,DEPOSIT
 6,Venue invoice for event #2,2026-11-17,30000.0,WITHDRAWAL
+7,Funds for payroll,2026-12-03,50000.0,DEPOSIT

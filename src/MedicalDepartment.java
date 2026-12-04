@@ -9,9 +9,16 @@ public class MedicalDepartment extends Department {
     private static Map<Integer, List<Injury>> wrestlerInjuries = null;
     private static final String CSV_FILE_PATH = "Data/medical_records.txt";
 
+    // Subject: Medical tells listeners when a wrestler's clearance changes
+    private static final List<MedicalListener> listeners = new ArrayList<>();
+
+    public static void subscribe(MedicalListener listener) {
+        listeners.add(listener);
+    }
+
     // Private constructor matching the pattern of other departments
     private MedicalDepartment() {
-        super("Medical Department");
+        super("Medical");
     }
 
     public static MedicalDepartment getInstance() {
@@ -114,7 +121,8 @@ public class MedicalDepartment extends Department {
 
         // Execute clearance and push status changes back out
         clearInjury(wrestler, index);
-        System.out.println("Injury status successfully cleared. Wrestler evaluated as: " + wrestler.getStatus());
+        System.out.println("Injury cleared. " + wrestler.getRingName() + " is "
+                + (wrestler.hasMedicalClearance() ? "cleared to compete." : "still not cleared (other open injuries)."));
     }
 
     private void uiViewMedicalRecords(Scanner in) {
@@ -153,7 +161,8 @@ public class MedicalDepartment extends Department {
             // --- Option B: Print Single Wrestler Dossier ---
             Wrestler wrestler = Wrestler.findById(choice);
             String nameLabel = (wrestler != null) ? wrestler.getRingName() : "Unknown Wrestler";
-            String statusLabel = (wrestler != null) ? wrestler.getStatus().toString() : "UNKNOWN";
+            String statusLabel = (wrestler == null) ? "UNKNOWN"
+                    : wrestler.hasMedicalClearance() ? "CLEARED" : "NOT CLEARED";
 
             List<Injury> history = getInjuriesByWrestlerId(choice);
 
@@ -184,9 +193,8 @@ public class MedicalDepartment extends Department {
         Injury newInjury = new Injury(injury, isInjured, startDate);
         wrestlerInjuries.get(wrestler.getId()).add(newInjury);
 
-        syncWrestlerStatus(wrestler);
+        syncClearance(wrestler);
         saveLogToCSV();
-        saveWrestler(wrestler);
     }
 
     public static void clearInjury(Wrestler wrestler, int injuryIndex) {
@@ -198,20 +206,18 @@ public class MedicalDepartment extends Department {
             injury.setInjured(false);
             injury.setEndDate(LocalDate.now());
             
-            syncWrestlerStatus(wrestler);
+            syncClearance(wrestler);
             saveLogToCSV();
         }
     }
 
-    // Writes this wrestler's new status and clearance back to Wrestlers.txt
-    private static void saveWrestler(Wrestler wrestler) {
+    // Writes only this wrestler's clearance back to Wrestlers.txt.
+    // Medical owns clearance; status (ACTIVE/RELEASED) belongs to Talent Relations and is left alone
+    private static void saveClearance(Wrestler wrestler) {
         try {
             List<Wrestler> allWrestlers = Wrestler.loadAll();
-            for (int i = 0; i < allWrestlers.size(); i++) {
-                if (allWrestlers.get(i).getId() == wrestler.getId()) {
-                    allWrestlers.set(i, wrestler);
-                    break;
-                }
+            for (Wrestler w : allWrestlers) {
+                if (w.getId() == wrestler.getId()) w.setMedicalClearance(wrestler.hasMedicalClearance());
             }
             Wrestler.saveAll(allWrestlers);
         } catch (IOException e) {
@@ -219,7 +225,9 @@ public class MedicalDepartment extends Department {
         }
     }
 
-    public static void syncWrestlerStatus(Wrestler wrestler) {
+    // Cleared only when the wrestler has no open injuries
+    public static void syncClearance(Wrestler wrestler) {
+        boolean wasCleared = wrestler.hasMedicalClearance();
         ensureLogIsLoaded();
 
         List<Injury> injuries = wrestlerInjuries.get(wrestler.getId());
@@ -234,17 +242,12 @@ public class MedicalDepartment extends Department {
             }
         }
 
-        // Medical never undoes a release; a released wrestler only has their clearance tracked
-        boolean released = wrestler.getStatus() == Wrestler.Status.RELEASED;
-        if (currentlyInjured) {
-            if (!released) wrestler.setStatus(Wrestler.Status.INJURED);
-            wrestler.setMedicalClearance(false);
-        } else {
-            if (!released) wrestler.setStatus(Wrestler.Status.ACTIVE);
-            wrestler.setMedicalClearance(true);
-        }
+        wrestler.setMedicalClearance(!currentlyInjured);
+        saveClearance(wrestler);
 
-        saveWrestler(wrestler);
+        if (wasCleared != wrestler.hasMedicalClearance()) {
+            for (MedicalListener l : listeners) l.clearanceChanged(wrestler);
+        }
     }
 
 

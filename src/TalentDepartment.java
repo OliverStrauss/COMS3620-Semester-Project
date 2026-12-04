@@ -7,7 +7,7 @@ import java.util.Scanner;
 
 public class TalentDepartment extends Department {
    
-    //Wrestler  = {id(int), legalName(String), ringName(String), brand(Enum), status(Enum)}
+    //Wrestler  = {id(int), legalName(String), ringName(String), brand(Enum), status(Enum), medicalClearance(boolean)}
 
     public TalentDepartment() {
       
@@ -58,11 +58,11 @@ public class TalentDepartment extends Department {
      */
 
     private void signWrestler(Scanner in) {
-        String legalName = askText(in,"Enter wrestlers legal name ","Jonny da");
-        String stageName = askText(in,"Enter wrestlers Stage name ","Wrestler");
-        Wrestler.Brand brand = askBrand(in);
+        String legalName = askText(in,"Enter wrestler's legal name: ","Jonny da");
+        String ringName = askText(in,"Enter wrestler's ring name: ","Wrestler");
+        Brand brand = askBrand(in);
         Wrestler.Status status = Wrestler.Status.ACTIVE;
-        saveNewWrestler(legalName,stageName,brand,status);
+        saveNewWrestler(legalName,ringName,brand,status);
 
 
 
@@ -111,12 +111,13 @@ public class TalentDepartment extends Department {
         }
     }
 
-    // Re-signing a released wrestler brings them back as ACTIVE, or INJURED if Medical hasn't cleared them
+    // Re-signing a released wrestler brings them back as ACTIVE. Medical clearance is untouched,
+    // so an uncleared wrestler is employed again but still can't compete
     private void reactivate(int wrestlerId) {
         List<Wrestler> wrestlers = Wrestler.loadAll();
         for (Wrestler w : wrestlers) {
             if (w.getId() != wrestlerId || w.getStatus() != Wrestler.Status.RELEASED) continue;
-            w.setStatus(w.hasMedicalClearance() ? Wrestler.Status.ACTIVE : Wrestler.Status.INJURED);
+            w.setStatus(Wrestler.Status.ACTIVE);
             try {
                 Wrestler.saveAll(wrestlers);
                 System.out.println(w.getRingName() + " is " + w.getStatus() + " again.");
@@ -150,9 +151,9 @@ public class TalentDepartment extends Department {
         }
     }
 
-    private void saveNewWrestler(String legalName, String stageName, Wrestler.Brand brand, Wrestler.Status status) {
+    private void saveNewWrestler(String legalName, String ringName, Brand brand, Wrestler.Status status) {
     // Get the ID last, so bad input never uses one up
-    Wrestler wrestler = new Wrestler(IdGenerator.nextId(Wrestler.FILE), legalName, stageName, brand, status, true); // new signings start medically cleared
+    Wrestler wrestler = new Wrestler(IdGenerator.nextId(Wrestler.FILE), legalName, ringName, brand, status, true); // new signings start medically cleared
     try {
         CsvWriter.appendRow(Wrestler.FILE, wrestler.toRow());
         System.out.println("Created " + wrestler);
@@ -286,8 +287,8 @@ public class TalentDepartment extends Department {
             return;
         }
 
-        Wrestler.Brand brand = askOption(in, "Promote to",
-                new Wrestler.Brand[]{Wrestler.Brand.RAW, Wrestler.Brand.SMACKDOWN});
+        Brand brand = askOption(in, "Promote to",
+                new Brand[]{Brand.RAW, Brand.SMACKDOWN});
         wrestler.setBrand(brand);
         try {
             Wrestler.saveAll(wrestlers);
@@ -298,8 +299,8 @@ public class TalentDepartment extends Department {
     }
 
     // Lists every brand as a numbered choice and asks until the user picks one
-    private Wrestler.Brand askBrand(Scanner in) {
-        return askOption(in, "Brand", Wrestler.Brand.values());
+    private Brand askBrand(Scanner in) {
+        return askOption(in, "Brand", Brand.values());
     }
 
     // Lists every status as a numbered choice and asks until the user picks one

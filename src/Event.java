@@ -49,7 +49,7 @@ public class Event {
     private final int id;
     private final String name;
     private final Type type;
-    private final Wrestler.Brand brand;
+    private final Brand brand;
     private final LocalDate date;
     private final String city;
     private final Integer showId;
@@ -58,7 +58,7 @@ public class Event {
     private Status status;
     private long invoiceCents;
 
-    public Event(int id, String name, Type type, Wrestler.Brand brand, LocalDate date, String city,
+    public Event(int id, String name, Type type, Brand brand, LocalDate date, String city,
                  int venueId, Integer showId, long costCents, Status status) {
         this.id = id;
         this.name = name;
@@ -72,7 +72,7 @@ public class Event {
         this.status = status;
     }
 
-    public Event(int id, String name, Type type, Wrestler.Brand brand, LocalDate date, String city,
+    public Event(int id, String name, Type type, Brand brand, LocalDate date, String city,
         int venueId, Integer showId, long costCents, Status status, long invoiceCents) {
         
         this.id = id;
@@ -100,7 +100,7 @@ public class Event {
         return type;
     }
 
-    public Wrestler.Brand getBrand() {
+    public Brand getBrand() {
         return brand;
     }
 
@@ -199,7 +199,7 @@ public class Event {
 
     // Weekly TV and house shows only use their own brand. A main roster PLE takes RAW and SMACKDOWN;
     // an NXT PLE stays NXT only
-    public boolean allowsBrand(Wrestler.Brand b) {
+    public boolean allowsBrand(Brand b) {
         if (type == Type.PREMIUM_LIVE_EVENT && brand.isMainRoster()) return b.isMainRoster();
         return b == brand;
     }
@@ -218,7 +218,7 @@ public class Event {
         return bookable;
     }
 
-    public static boolean brandHasEventOn(Wrestler.Brand brand, LocalDate date) {
+    public static boolean brandHasEventOn(Brand brand, LocalDate date) {
         for (Event e : loadAll()) {
             if (e.status != Status.DRAFT && e.brand == brand && e.date.equals(date)) return true;
         }
@@ -278,7 +278,7 @@ public class Event {
             Integer.parseInt(String.valueOf(row.get(0))),
             String.valueOf(row.get(1)),
             Type.valueOf(String.valueOf(row.get(2))),
-            Wrestler.Brand.valueOf(String.valueOf(row.get(3))),
+            Brand.valueOf(String.valueOf(row.get(3))),
             LocalDate.parse(String.valueOf(row.get(4))),
             String.valueOf(row.get(5)),
             Integer.parseInt(String.valueOf(row.get(6))),
