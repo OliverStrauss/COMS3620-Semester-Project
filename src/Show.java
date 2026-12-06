@@ -13,13 +13,13 @@ public class Show {
 
     private final int id;
     private final String name;
-    private final Wrestler.Brand brand;
+    private final Brand brand;
     private final int networkId;
     private final String dayOfWeek;
     private final LocalTime startTime;
     private final int lengthMinutes;
 
-    public Show(int id, String name, Wrestler.Brand brand, int networkId,
+    public Show(int id, String name, Brand brand, int networkId,
                 String dayOfWeek, LocalTime startTime, int lengthMinutes) {
         this.id = id;
         this.name = name;
@@ -38,7 +38,7 @@ public class Show {
         return name;
     }
 
-    public Wrestler.Brand getBrand() {
+    public Brand getBrand() {
         return brand;
     }
 
@@ -91,7 +91,7 @@ public class Show {
         return new Show(
                 Integer.parseInt(String.valueOf(row.get(0))),
                 String.valueOf(row.get(1)),
-                Wrestler.Brand.valueOf(String.valueOf(row.get(2))),
+                Brand.valueOf(String.valueOf(row.get(2))),
                 Integer.parseInt(String.valueOf(row.get(3))),
                 String.valueOf(row.get(4)),
                 LocalTime.parse(String.valueOf(row.get(5))),

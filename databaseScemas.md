@@ -62,3 +62,10 @@ Example: `1,2,10,2026-10-30,20:00,AIRED`
 Injury = {wrestlerId(int), injury(String), isInjured(boolean), startDate(LocalDate), endDate(LocalDate, optional)}
 Example: `8,Sprained Ankle,true,2026-10-30,`
 No ID column: a wrestler can have many rows. endDate is empty while the injury is ongoing.
+
+## Finance
+
+**Payroll.txt**
+Payment = {contractId(int), weekStart(LocalDate), amount(double, dollars)}
+Example: `2,2026-11-30,16346.15`
+No ID column. Each row is one week of a contract's yearly salary, keyed by the week's Monday. A row means that week is paid, so it is never paid twice.

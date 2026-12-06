@@ -16,7 +16,7 @@ public class IdGenerator {
         if (!f.exists()) return 1; // CsvParser prints an error for missing files, so check first
 
         int max = 0;
-        for (ArrayList<Object> row : CsvParser.parsecsv(f)) {
+        for (ArrayList<Object> row : CsvParser.parsecsv(f)) { // CsvParser skips "#" header lines
             Object first = row.get(0);
             if (first == null) continue; // blank line
             if (!(first instanceof Integer id)) {
@@ -36,6 +36,9 @@ public class IdGenerator {
 
         CsvWriter.writeAll(path, List.of(List.of(1, "a"), List.of(5, "b"), List.of(3, "c")));
         if (nextId(path) != 6) throw new AssertionError("should be highest + 1");
+
+        java.nio.file.Files.writeString(java.nio.file.Path.of(path), "# id,name\n2,a\n");
+        if (nextId(path) != 3) throw new AssertionError("should skip the header line");
 
         new File(path).delete();
         System.out.println("IdGenerator ok");

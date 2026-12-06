@@ -12,16 +12,8 @@ import java.util.List;
 public class Wrestler {
     public static final String FILE = "Data/Wrestlers.txt";
 
-    public enum Brand {
-        RAW, SMACKDOWN, NXT;
-
-        // NXT is developmental, everything else is main roster
-        public boolean isMainRoster() {
-            return this != NXT;
-        }
-    }
-
-    public enum Status { ACTIVE, INJURED, RELEASED }
+    // Employment status, owned by Talent Relations. Injuries live in medicalClearance, owned by Medical
+    public enum Status { ACTIVE, RELEASED }
 
     private final int id;
     private final String legalName;
@@ -140,7 +132,8 @@ public class Wrestler {
 
     @Override
     public String toString() {
-        return String.format("WrestlerID #%d | LegalName %s | StageName %s | Brand %s | Status %s | Cleared %b",
-                 id,legalName, ringName, brand.toString(), status.toString(), medicalClearance);
+        // Like: Wrestler #2 | The Titan (Marcus Reed) | RAW | ACTIVE | Cleared
+        return String.format("Wrestler #%d | %s (%s) | %s | %s | %s",
+                id, ringName, legalName, brand, status, medicalClearance ? "Cleared" : "Not cleared");
     }
 }

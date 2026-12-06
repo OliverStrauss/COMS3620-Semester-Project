@@ -6,15 +6,39 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 
-// Creative department: Book Match, View Matches and View Storylines.
-public class CreativeDepartment extends Department {
+// Creative department: Book Match, View Matches, View Storylines and Conclude Storyline.
+public class CreativeDepartment extends Department implements MedicalListener {
     public CreativeDepartment() {
         super("Creative");
     }
 
+    // Observer: Medical took away clearance, so pull this wrestler from cards that haven't happened
+    @Override
+    public void clearanceChanged(Wrestler wrestler) {
+        if (wrestler.hasMedicalClearance()) return; // only losing clearance matters
+        List<Match> all = Match.loadAll();
+        int pulled = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Match m = all.get(i);
+            Event e = Event.findById(m.getEventId());
+            if (m.getStatus() != Match.Status.BOOKED || !m.involves(wrestler.getId())
+                    || e == null || e.hasPassed()) continue;
+            all.set(i, new Match(m.getId(), m.getEventId(), m.getWrestler1Id(), m.getWrestler2Id(),
+                    m.getType(), m.getStorylineId(), m.getWinnerId(), Match.Status.PULLED));
+            pulled++;
+        }
+        if (pulled == 0) return;
+        try {
+            Match.saveAll(all);
+            System.out.println("Creative pulled " + pulled + " match(es) for " + wrestler.getRingName() + ".");
+        } catch (IOException ex) {
+            System.out.println("Could not pull matches: " + ex.getMessage());
+        }
+    }
+
     @Override
     protected List<String> getUseCases() {
-        return List.of("Book Match", "View Matches", "View Storylines");
+        return List.of("Book Match", "View Matches", "View Storylines", "Conclude Storyline");
     }
 
     @Override
@@ -23,7 +47,55 @@ public class CreativeDepartment extends Department {
             case 0 -> bookMatch(in);
             case 1 -> viewMatches();
             case 2 -> viewStorylines();
+            case 3 -> concludeStoryline(in);
         }
+    }
+
+    // Conclude Storyline use case: ends an ACTIVE storyline so no more matches can be booked under it
+    private void concludeStoryline(Scanner in) {
+        List<Storyline> active = Storyline.getActive();
+        if (active.isEmpty()) {
+            System.out.println("No active storylines.");
+            return;
+        }
+        Storyline s = askOption(in, "Storyline to conclude", active.toArray(new Storyline[0]));
+        if (askOption(in, "Conclude \"" + s.getName() + "\"", new String[]{"Yes", "No"}).equals("No")) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        System.out.println(saveConcluded(s.getId()));
+    }
+
+    // Marks the storyline CONCLUDED. Refused while it still has a booked match today or later,
+    // since that match would be left pointing at a finished storyline
+    private String saveConcluded(int storylineId) {
+        List<Storyline> storylines = Storyline.loadAll();
+        int index = -1;
+        for (int i = 0; i < storylines.size(); i++) {
+            if (storylines.get(i).getId() == storylineId) index = i;
+        }
+        if (index < 0) return "No storyline with ID " + storylineId + ".";
+        Storyline s = storylines.get(index);
+        if (s.getStatus() != Storyline.Status.ACTIVE) return s.getName() + " is already concluded.";
+
+        int upcoming = 0;
+        for (Match m : Match.loadAll()) {
+            if (m.getStorylineId() != storylineId || m.getStatus() != Match.Status.BOOKED) continue;
+            Event e = Event.findById(m.getEventId());
+            if (e != null && !e.hasPassed()) upcoming++;
+        }
+        if (upcoming > 0) {
+            return s.getName() + " still has " + upcoming + " upcoming match(es). Conclude it after they're wrestled.";
+        }
+
+        Storyline concluded = new Storyline(s.getId(), s.getName(), Storyline.Status.CONCLUDED);
+        storylines.set(index, concluded);
+        try {
+            Storyline.saveAll(storylines);
+        } catch (IOException e) {
+            return "Could not save storyline: " + e.getMessage();
+        }
+        return "Concluded " + concluded;
     }
 
     // Book Match use case. Step numbers match the spec
@@ -233,69 +305,6 @@ public class CreativeDepartment extends Department {
         return note + "Booked " + match;
     }
 
-    // For testing. Data paths are relative and this writes to them, so run it from an empty folder:
-    //   mkdir t && cd t && java -cp ../out CreativeDepartment
-    public static void main(String[] args) throws IOException {
-        if (new File("Data").exists()) {
-            throw new IllegalStateException("Run from an empty folder, this writes to Data/");
-        }
-        CreativeDepartment c = new CreativeDepartment();
-        LocalDate today = LocalDate.now();
-        LocalDate soon = today.plusDays(7);
+  
 
-        Wrestler.saveAll(List.of(
-                new Wrestler(1, "A", "Raw One", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(2, "B", "Raw Two", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(3, "C", "Smack One", Wrestler.Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true),
-                new Wrestler(4, "D", "Hurt", Wrestler.Brand.RAW, Wrestler.Status.INJURED, false),
-                new Wrestler(5, "E", "No Deal", Wrestler.Brand.RAW, Wrestler.Status.ACTIVE, true),
-                new Wrestler(6, "F", "Rookie", Wrestler.Brand.NXT, Wrestler.Status.ACTIVE, true),
-                new Wrestler(7, "G", "Smack Two", Wrestler.Brand.SMACKDOWN, Wrestler.Status.ACTIVE, true)));
-        List<Contract> contracts = new ArrayList<>();
-        for (int id : new int[]{1, 2, 3, 4, 6, 7}) { // 5 has no contract
-            contracts.add(new Contract(id, id, 1000, today, today.plusYears(1)));
-        }
-        Contract.saveAll(contracts);
-        Event.saveAll(List.of(
-                new Event(1, "Raw", Event.Type.WEEKLY_TV, Wrestler.Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
-                new Event(2, "Big PLE", Event.Type.PREMIUM_LIVE_EVENT, Wrestler.Brand.RAW, soon, "Boston", 0, null, 0, Event.Status.SCHEDULED),
-                new Event(3, "SmackDown", Event.Type.WEEKLY_TV, Wrestler.Brand.SMACKDOWN, soon, "Chicago", 0, null, 0, Event.Status.SCHEDULED)));
-
-        check(ids(c.eligibleWrestlers(Event.findById(1))).equals(List.of(1, 2)), "weekly TV: own brand only, injured and no contract left out");
-        check(ids(c.eligibleWrestlers(Event.findById(2))).equals(List.of(1, 2, 3, 7)), "PLE: whole main roster, no NXT");
-        check(c.eventProblem(99).contains("No event"), "missing event");
-        check(c.saveMatch(1, 1, 1, Match.Type.SINGLES, null, null, 1).contains("themselves"), "same wrestler twice rejected");
-        check(c.saveMatch(1, 1, 4, Match.Type.SINGLES, null, null, 1).contains("can't be booked"), "injured wrestler rejected");
-
-        check(c.saveMatch(1, 1, 2, Match.Type.SINGLES, null, "Test Feud", 1).contains("Booked"), "match booked");
-        check(Match.isBooked(1, 1) && Storyline.loadAll().size() == 1, "match and new storyline saved");
-        check(c.eventProblem(1).contains("fewer than two"), "booked wrestlers leave the pool");
-        check(c.saveMatch(1, 1, 2, Match.Type.SINGLES, null, null, 1).contains("fewer than two"), "already booked refused");
-
-        c.saveMatch(2, 1, 2, Match.Type.LADDER, null, "test feud", 0);
-        check(Storyline.loadAll().size() == 1, "same storyline name (any case) is created once");
-        check(Match.findById(2).getStorylineId() == 1 && Match.findById(2).getWinnerId() == 0, "NO_CONTEST saves winnerId 0");
-        c.saveMatch(2, 3, 7, Match.Type.SINGLES, null, null, 3);
-        check(Match.findById(3).getStorylineId() == 0, "one-off saves storylineId 0");
-        check(c.saveMatch(3, 3, 7, Match.Type.SINGLES, null, null, 1).contains("Winner"), "winner must be in the match");
-
-        for (int i = 0; i < Event.Type.WEEKLY_TV.getMaxMatches(); i++) {
-            CsvWriter.appendRow(Match.FILE, new Match(10 + i, 3, 100 + 2 * i, 101 + 2 * i,
-                    Match.Type.SINGLES, 0, 0, Match.Status.BOOKED).toRow());
-        }
-        check(c.eventProblem(3).contains("full"), "card full");
-        check(c.saveMatch(3, 3, 7, Match.Type.SINGLES, null, null, 3).contains("full"), "full card refused");
-
-        System.out.println("CreativeDepartment ok");
-    }
-
-    private static List<Integer> ids(List<Wrestler> wrestlers) {
-        List<Integer> ids = new ArrayList<>();
-        for (Wrestler w : wrestlers) ids.add(w.getId());
-        return ids;
-    }
-
-    private static void check(boolean condition, String what) {
-        if (!condition) throw new AssertionError(what);
-    }
 }

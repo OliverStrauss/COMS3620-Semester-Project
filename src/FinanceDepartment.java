@@ -10,10 +10,10 @@ import java.util.Scanner;
 public class FinanceDepartment extends Department{
     private static final FinanceDepartment INSTANCE = new FinanceDepartment();
     private static Map<Integer, Receipt> transactionLog = null;
-    private static final String CSV_FILE_PATH = "src/Data/TransactionLog.txt";
+    private static final String CSV_FILE_PATH = "Data/TransactionLog.txt";
 
     private FinanceDepartment() {
-        super("Finance Department");
+        super("Finance");
     }
 
     public static FinanceDepartment getInstance() {
@@ -70,7 +70,8 @@ public class FinanceDepartment extends Department{
             "Withdraw Funds",
             "View All Transactions",
             "View Transaction by ID",
-            "Log Past Transaction"
+            "Log Past Transaction",
+            "Run Weekly Payroll"
         );
     }
 
@@ -82,6 +83,7 @@ public class FinanceDepartment extends Department{
             case 2 -> uiViewAllTransactions();
             case 3 -> uiViewTransactionById(in);
             case 4 -> uiLogPastTransaction(in);
+            case 5 -> uiRunPayroll(in);
             default -> System.out.println("Invalid choice.");
         }
     }
@@ -207,6 +209,30 @@ public class FinanceDepartment extends Department{
         }
     }
 
+    // Pays one week of every contract's downside guarantee (see Payroll)
+    private void uiRunPayroll(Scanner in) {
+        System.out.println("\n=== RUN WEEKLY PAYROLL ===");
+        LocalDate week = Payroll.weekOf(askDate(in, "Any date in the week to pay (YYYY-MM-DD, enter for this week): ", LocalDate.now()));
+        List<Contract> due = Payroll.unpaidForWeek(week);
+        if (due.isEmpty()) {
+            System.out.println("Every contract is already paid for the week of " + week + ".");
+            return;
+        }
+        double total = 0;
+        System.out.println("Week of " + week + ":");
+        for (Contract c : due) {
+            Wrestler w = Wrestler.findById(c.getWrestlerId());
+            System.out.printf("   %-25s $%,12.2f  (contract #%d, $%,d/yr)\n",
+                    w == null ? "Wrestler #" + c.getWrestlerId() : w.getRingName(), Payroll.weeklyPay(c), c.getId(), c.getYearlySalary());
+            total += Payroll.weeklyPay(c);
+        }
+        System.out.printf("Total: $%,.2f | Bank balance: $%,.2f\n", total, getCurrentBalance());
+        if (askOption(in, "Pay " + due.size() + " contract(s)", new String[]{"Yes", "No"}).equals("No")) {
+            System.out.println("Payroll cancelled.");
+            return;
+        }
+        System.out.println(Payroll.payWeek(week));
+    }
 
     // Helper for decimal currency input
     private double askPositiveDouble(Scanner in, String prompt) {
@@ -248,7 +274,9 @@ public class FinanceDepartment extends Department{
             throw new IllegalArgumentException("Withdrawal amount must be positive.");
         }
 
-        Bank.withdraw(amount);
+        if (!Bank.withdraw(amount)) {
+            return null; // insufficient funds or the bank file couldn't be written: no receipt
+        }
 
         return createAndSaveReceipt(description, amount, TransactionType.WITHDRAWAL);
     }

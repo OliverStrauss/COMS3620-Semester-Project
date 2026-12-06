@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * A venue has an id, a location, capacity, and rental rate.
- * Each is a line within Data/Venue.txt
+ * Each is a line within Data/Venue.txt, after the header row
  */
 public class Venue {
     public static final String FILE = "Data/Venue.txt";
