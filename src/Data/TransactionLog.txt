@@ -6,3 +6,5 @@
 5,Ticket revenue for event #2,2026-11-17,46875.0,DEPOSIT
 6,Venue invoice for event #2,2026-11-17,30000.0,WITHDRAWAL
 7,Funds for payroll,2026-12-03,50000.0,DEPOSIT
+8,Ticket revenue for event #19,2026-12-06,330.0,DEPOSIT
+9,Venue invoice for event #19,2026-12-06,3900.0,WITHDRAWAL

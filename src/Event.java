@@ -17,18 +17,24 @@ public class Event {
     public static final String FILE = "Data/Events.txt";
 
     public enum Type {
-        WEEKLY_TV(8000, 6_500_000, 6),
-        PREMIUM_LIVE_EVENT(15000, 10_000_000, 6),
-        HOUSE_SHOW(2000, 1_000_000, 8);
+        WEEKLY_TV(8000, 6_500_000, 6, new StrictPolicy()),
+        PREMIUM_LIVE_EVENT(15000, 10_000_000, 6, new PercentTolerance(10)),
+        HOUSE_SHOW(2000, 1_000_000, 8, new FlatTolerance(50_000));
 
         private final int minCapacity;
         private final long budgetCents;
         private final int maxMatches; // card limit, used by Creative's Book Match
+        private final InvoicePolicy invoicePolicy; // Strategy: each type picks its own invoice rule
 
-        Type(int minCapacity, long budgetCents, int maxMatches) {
+        Type(int minCapacity, long budgetCents, int maxMatches, InvoicePolicy invoicePolicy) {
             this.minCapacity = minCapacity;
             this.budgetCents = budgetCents;
             this.maxMatches = maxMatches;
+            this.invoicePolicy = invoicePolicy;
+        }
+
+        public InvoicePolicy getInvoicePolicy() {
+            return invoicePolicy;
         }
 
         public int getMaxMatches() {
