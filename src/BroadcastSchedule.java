@@ -8,47 +8,54 @@ import java.util.List;
 
 // Creator + Information Expert for live broadcasts: holds every broadcast,
 // so it can check a new one against them before making it, and check the
-// rules for recording ratings and cancelling
+// rules for recording ratings and cancelling.
+// Chain of Responsibility: the client. It builds the chain of scheduling checks once
+// and sends each new request to the first check
 public class BroadcastSchedule {
     private final List<LiveBroadcast> broadcasts;
+    private final BroadcastCheck<ScheduleRequest> scheduleChain;
+    private final BroadcastCheck<LiveBroadcast> ratingsChain;
+    private final BroadcastCheck<LiveBroadcast> cancelChain;
 
     public BroadcastSchedule() {
         this.broadcasts = LiveBroadcast.loadAll();
+        this.scheduleChain = buildScheduleChain();
+        this.ratingsChain = buildRatingsChain();
+        this.cancelChain = buildCancelChain();
+    }
+
+    // The scheduling checks, in the order they run. To add a rule, write a new
+    // BroadcastCheck in ScheduleChecks and link it in here; nothing else has to change
+    private BroadcastCheck<ScheduleRequest> buildScheduleChain() {
+        BroadcastCheck<ScheduleRequest> first = new ScheduleChecks.EventScheduled(); // 3.0
+        first.setNext(new ScheduleChecks.EventUpcoming())                            // 3.1
+                .setNext(new ScheduleChecks.StartTimeInSlot())                       // new: within the show's time slot
+                .setNext(new ScheduleChecks.NoExistingBroadcast(this))               // 3.2
+                .setNext(new ScheduleChecks.NetworkExists())                         // 3.3
+                .setNext(new ScheduleChecks.TimeSlotFree(this));                     // 3.4
+        return first;
+    }
+
+    // The Record Broadcast Ratings checks, in the order they run
+    private BroadcastCheck<LiveBroadcast> buildRatingsChain() {
+        BroadcastCheck<LiveBroadcast> first = new LiveBroadcastChecks.NotCancelledForRatings(); // 4.1
+        first.setNext(new LiveBroadcastChecks.NoRatingsYet())                                   // 4.2
+                .setNext(new LiveBroadcastChecks.FinishedAiring());                             // 4.3
+        return first;
+    }
+
+    // The Cancel Live Broadcast checks, in the order they run
+    private BroadcastCheck<LiveBroadcast> buildCancelChain() {
+        BroadcastCheck<LiveBroadcast> first = new LiveBroadcastChecks.NotAlreadyCancelled(); // 4.1
+        first.setNext(new LiveBroadcastChecks.NotStarted());                                 // 4.2
+        return first;
     }
 
     // Checks the event and time slot, then makes a SCHEDULED broadcast and adds it to the list.
     // Doesn't save it; the caller calls save() on the result
     public LiveBroadcast createBroadcast(Show show, Event event, LocalTime startTime) {
-        // 3.0 only events Live Events has scheduled (not drafts or pending finance approval)
-        if (event.getStatus() != Event.Status.SCHEDULED) {
-            throw new IllegalArgumentException(event.getName() + " is " + event.getStatus()
-                    + ", so it can't be broadcast until it's scheduled.");
-        }
-
-        // 3.1 isUpcoming
-        if (!event.isUpcoming()) {
-            throw new IllegalArgumentException(event.getName() + " is on " + event.getDate()
-                    + ", which has already passed.");
-        }
-
-        // 3.2 hasBroadcastFor
-        LiveBroadcast existing = hasBroadcastFor(event);
-        if (existing != null) {
-            throw new IllegalArgumentException(event.getName() + " already has a live broadcast: " + existing);
-        }
-
-        // 3.3 getNetwork
-        Network network = show.getNetwork();
-        if (network == null) {
-            throw new IllegalArgumentException(show.getName() + " has no network (ID "
-                    + show.getNetworkId() + " not found).");
-        }
-
-        // 3.4 isSlotTaken
-        LiveBroadcast clash = isSlotTaken(network, event.getDate(), startTime, show.getLengthMinutes());
-        if (clash != null) {
-            throw new IllegalArgumentException(network.getName() + " already has a broadcast at that time: " + clash);
-        }
+        // 3.0-3.4 run the scheduling chain; the first check that fails throws
+        scheduleChain.check(new ScheduleRequest(show, event, startTime));
 
         // 3.5 create
         LiveBroadcast broadcast = new LiveBroadcast(IdGenerator.nextId(LiveBroadcast.FILE),
@@ -116,23 +123,8 @@ public class BroadcastSchedule {
 
     // 4 checkReadyForRatings: throws if this broadcast can't get ratings right now
     public void checkReadyForRatings(LiveBroadcast b) {
-        // 4.1 not cancelled
-        if (b.getStatus() == LiveBroadcast.BroadcastStatus.CANCELLED) {
-            throw new IllegalArgumentException("Broadcast #" + b.getId() + " was cancelled, so it has no ratings.");
-        }
-        // 4.2 no ratings yet
-        if (b.getViewers() != null || b.getStatus() == LiveBroadcast.BroadcastStatus.AIRED) {
-            String count = b.getViewers() == null ? "unknown" : String.format("%,d", b.getViewers());
-            throw new IllegalArgumentException("Broadcast #" + b.getId() + " already has ratings: "
-                    + count + " viewers.");
-        }
-        // 4.3 hasFinishedAiring
-        Show show = Show.findById(b.getShowId());
-        int length = show == null ? 0 : show.getLengthMinutes();
-        if (!b.hasFinishedAiring(length)) {
-            throw new IllegalArgumentException("Broadcast #" + b.getId() + " hasn't finished airing yet (airs "
-                    + b.getAirDate() + " at " + b.getStartTime() + ").");
-        }
+        // 4.1-4.3 not cancelled -> no ratings yet -> finished airing
+        ratingsChain.check(b);
     }
 
     // 7 recordRatings: checks the rules again, then records the viewers and marks it AIRED
@@ -162,15 +154,8 @@ public class BroadcastSchedule {
 
     // 4 checkCanCancel: throws if this broadcast can't be cancelled
     public void checkCanCancel(LiveBroadcast b) {
-        // 4.1 not already cancelled
-        if (b.getStatus() == LiveBroadcast.BroadcastStatus.CANCELLED) {
-            throw new IllegalArgumentException("Broadcast #" + b.getId() + " is already cancelled.");
-        }
-        // 4.2 hasStarted
-        if (b.getStatus() == LiveBroadcast.BroadcastStatus.AIRED || b.hasStarted()) {
-            throw new IllegalArgumentException("Broadcast #" + b.getId()
-                    + " has already aired, so it can't be cancelled.");
-        }
+        // 4.1-4.2 not already cancelled -> not started
+        cancelChain.check(b);
     }
 
     // 6 cancelBroadcast: checks the rules again, then marks it CANCELLED
