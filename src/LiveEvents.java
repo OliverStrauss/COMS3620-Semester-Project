@@ -226,7 +226,9 @@ public class LiveEvents extends Department {
 
         Event event = askOption(in, "Events to settle", settleable.toArray(new Event[0]));
         long quote = event.getCostCents();
+        InvoicePolicy policy = event.getType().getInvoicePolicy();
         System.out.println("Quoted venue cost: " + Venue.dollars(quote));
+        System.out.println("Invoice rule for " + event.getType() + ": " + policy.describe());
         long invoice = askNonNegativeLong(in, "Final invoice in dollars (enter for the quote): ", quote / 100) * 100;
         printSettlementReport(event, invoice);
         if (!askYes(in, "Confirm settlement? (y/n): ")) {
@@ -234,9 +236,9 @@ public class LiveEvents extends Department {
             return;
         }
 
-        if (invoice > quote) {
+        if (policy.needsApproval(quote, invoice)) {
             event.holdForSettlement(invoice);
-            if (saveEvents(events)) System.out.println("The invoice is over the quote. Routed to the finance manager.");
+            if (saveEvents(events)) System.out.println("The invoice breaks the " + event.getType() + " rule. Routed to the finance manager");
             return;
         }
         finishSettlement(events, event, invoice);
