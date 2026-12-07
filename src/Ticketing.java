@@ -1,5 +1,7 @@
 import java.io.IOException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -16,7 +18,8 @@ public class Ticketing extends Department {
                 "View Tickets",
                 "Set Event Price",
                 "Refund Ticket",
-                "Look Up Tickets by Buyer");
+                "Look Up Tickets by Buyer",
+                "Price Quote");
     }
 
     @Override
@@ -27,6 +30,7 @@ public class Ticketing extends Department {
             case 2 -> setEventPrice(in);
             case 3 -> refundTicket(in);
             case 4 -> lookUpByBuyer(in);
+            case 5 -> priceQuote(in);
         }
     }
 
@@ -55,15 +59,12 @@ public class Ticketing extends Department {
         Ticket.Section section = askSection(in, event, openSections);
         String buyerName = askText(in, "Buyer name: ", null);
         Discount.Type discount = askOption(in, "Discount", Discount.Type.values());
+        boolean vip = askVip(in, section);
 
         // Decorator pattern: wrap the base price in each rule that applies to this sale
-        TicketPrice ticketPrice = priceSale(event, section, discount);
+        TicketPrice ticketPrice = priceSale(event, section, discount, vip);
         long price = ticketPrice.cost();
-        System.out.println("Price breakdown:");
-        for (String line : ticketPrice.breakdown()) {
-            System.out.println("  " + line);
-        }
-        System.out.println("  Total: $" + price);
+        printBreakdown(ticketPrice);
 
         String confirm = askText(in, "Sell " + section + " ticket to " + buyerName
                 + " for $" + price + "? (y/n): ", null);
@@ -74,12 +75,56 @@ public class Ticketing extends Department {
         saveNewTicket(event.getId(), buyerName, section, price);
     }
 
+    // Shows what a ticket would cost without selling it
+    private void priceQuote(Scanner in) {
+        List<Event> onSale = new ArrayList<>();
+        for (Event e : Event.loadAll()) {
+            if (e.getStatus() == Event.Status.SCHEDULED && e.isUpcoming()) onSale.add(e);
+        }
+        if (onSale.isEmpty()) {
+            System.out.println("No scheduled upcoming events.");
+            return;
+        }
+        Event event = askOption(in, "Event", onSale.toArray(new Event[0]));
+        Ticket.Section section = askOption(in, "Section", Ticket.Section.values());
+        Discount.Type discount = askOption(in, "Discount", Discount.Type.values());
+        boolean vip = askVip(in, section);
+
+        System.out.println("Quote for " + event.getName() + " on " + event.getDate() + " (nothing is sold):");
+        printBreakdown(priceSale(event, section, discount, vip));
+    }
+
+    // Only Floor seats can add the VIP package
+    private boolean askVip(Scanner in, Ticket.Section section) {
+        if (section != Ticket.Section.FLOOR) return false;
+        String answer = askText(in, "Add VIP meet-and-greet for $" + VipPackage.PRICE + "? (y/n): ", null);
+        return answer.equalsIgnoreCase("y");
+    }
+
+    private void printBreakdown(TicketPrice price) {
+        System.out.println("Price breakdown:");
+        for (String line : price.breakdown()) {
+            System.out.println("  " + line);
+        }
+        System.out.println("  Total: $" + price.cost());
+    }
+
     // Builds the price for one sale by stacking decorators on the base price.
-    // Order: event surcharge, then discount, then service fee (so the fee is never discounted)
-    private TicketPrice priceSale(Event event, Ticket.Section section, Discount.Type discount) {
+    // Charges go on first, then discounts, then the service fee (so the fee is never discounted)
+    private TicketPrice priceSale(Event event, Ticket.Section section, Discount.Type discount, boolean vip) {
         TicketPrice price = new BasePrice(event, section);
         if (event.getType() == Event.Type.PREMIUM_LIVE_EVENT) {
             price = new PremiumEventSurcharge(price);
+        }
+        DayOfWeek day = event.getDate().getDayOfWeek();
+        if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) {
+            price = new WeekendSurcharge(price);
+        }
+        if (vip) {
+            price = new VipPackage(price);
+        }
+        if (ChronoUnit.DAYS.between(LocalDate.now(), event.getDate()) >= EarlyBirdDiscount.DAYS_AHEAD) {
+            price = new EarlyBirdDiscount(price);
         }
         if (discount != Discount.Type.NONE) {
             price = new Discount(price, discount);
