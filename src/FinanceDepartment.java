@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
-public class FinanceDepartment extends Department{
+public class FinanceDepartment extends Department {
     private static final FinanceDepartment INSTANCE = new FinanceDepartment();
     private static Map<Integer, Receipt> transactionLog = null;
-    private static final String CSV_FILE_PATH = "Data/TransactionLog.txt";
+    private static final String CSV_FILE_PATH = "src\\Data\\TransactionLog.txt";
 
     private FinanceDepartment() {
         super("Finance");
@@ -20,19 +20,19 @@ public class FinanceDepartment extends Department{
         return INSTANCE;
     }
 
-    private enum TransactionType{
+    public enum TransactionType {
         DEPOSIT,
         WITHDRAWAL
     }
 
-    private static class Receipt{
+    public static class Receipt {
         private int transactionId;
         private String transactionDescription;
         private LocalDate dateOfTransaction;
         private double amount;
         private TransactionType transactionType;
 
-        public Receipt(int transactionId, String transactionDescription, double amount, TransactionType transactionType, LocalDate dateOfTransaction){
+        public Receipt(int transactionId, String transactionDescription, double amount, TransactionType transactionType, LocalDate dateOfTransaction) {
             this.transactionId = transactionId;
             this.transactionDescription = transactionDescription;
             this.amount = amount;
@@ -55,7 +55,7 @@ public class FinanceDepartment extends Department{
         public LocalDate getDateOfTransaction() { return this.dateOfTransaction; }
         public double getTransactionAmount() { return this.amount; }
         public TransactionType getTransactionType() { return this.transactionType; }
-        
+
         @Override
         public String toString() {
             return String.format("#%d | %-10s | $%,10.2f | %s | %s",
@@ -251,34 +251,20 @@ public class FinanceDepartment extends Department{
         }
     }
 
-    //--- Storage Methods ---
+       // --- Storage & Template Method Delegation ---
 
-     /**
+    /**
      * Calls the Bank API to deposit funds, then logs and saves a Receipt.
      */
     public Receipt processDeposit(String description, double amount) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Deposit amount must be positive.");
-        }
-
-        Bank.deposit(amount);
-
-        return createAndSaveReceipt(description, amount, TransactionType.DEPOSIT);
+        return new DepositProcessor().execute(description, amount, LocalDate.now());
     }
 
     /**
      * Calls the Bank API to withdraw funds, then logs and saves a Receipt.
      */
     public Receipt processWithdrawal(String description, double amount) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Withdrawal amount must be positive.");
-        }
-
-        if (!Bank.withdraw(amount)) {
-            return null; // insufficient funds or the bank file couldn't be written: no receipt
-        }
-
-        return createAndSaveReceipt(description, amount, TransactionType.WITHDRAWAL);
+        return new WithdrawalProcessor().execute(description, amount, LocalDate.now());
     }
 
     /**
@@ -286,13 +272,13 @@ public class FinanceDepartment extends Department{
      * Saves a Receipt to the CSV without altering the current Bank balance.
      */
     public Receipt logHistoricalTransaction(String description, double amount, TransactionType type, LocalDate date) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Transaction amount must be positive.");
-        }
-        if (date == null) {
-            throw new IllegalArgumentException("Transaction date cannot be null.");
-        }
+        return new HistoricalProcessor(type).execute(description, amount, date);
+    }
 
+    /**
+     * Package-private hook called by TransactionProcessor after bank validation succeeds.
+     */
+    Receipt recordReceipt(String description, double amount, TransactionType type, LocalDate date) {
         ensureLogIsLoaded();
         Receipt receipt = new Receipt(description, amount, type, date);
         transactionLog.put(receipt.getTransactionId(), receipt);
@@ -300,20 +286,11 @@ public class FinanceDepartment extends Department{
         return receipt;
     }
 
-
     /**
      * Queries the Bank API for the current balance.
      */
     public double getCurrentBalance() {
         return Bank.getBalance();
-    }
-
-   private Receipt createAndSaveReceipt(String description, double amount, TransactionType type) {
-        ensureLogIsLoaded();
-        Receipt receipt = new Receipt(description, amount, type);
-        transactionLog.put(receipt.getTransactionId(), receipt);
-        saveLogToCSV();
-        return receipt;
     }
 
     public List<Receipt> getAllReceipts() {
