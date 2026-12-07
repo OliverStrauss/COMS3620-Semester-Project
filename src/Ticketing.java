@@ -54,7 +54,16 @@ public class Ticketing extends Department {
 
         Ticket.Section section = askSection(in, event, openSections);
         String buyerName = askText(in, "Buyer name: ", null);
-        long price = Ticket.priceFor(event, section);
+        Discount.Type discount = askOption(in, "Discount", Discount.Type.values());
+
+        // Decorator pattern: wrap the base price in each rule that applies to this sale
+        TicketPrice ticketPrice = priceSale(event, section, discount);
+        long price = ticketPrice.cost();
+        System.out.println("Price breakdown:");
+        for (String line : ticketPrice.breakdown()) {
+            System.out.println("  " + line);
+        }
+        System.out.println("  Total: $" + price);
 
         String confirm = askText(in, "Sell " + section + " ticket to " + buyerName
                 + " for $" + price + "? (y/n): ", null);
@@ -63,6 +72,20 @@ public class Ticketing extends Department {
             return;
         }
         saveNewTicket(event.getId(), buyerName, section, price);
+    }
+
+    // Builds the price for one sale by stacking decorators on the base price.
+    // Order: event surcharge, then discount, then service fee (so the fee is never discounted)
+    private TicketPrice priceSale(Event event, Ticket.Section section, Discount.Type discount) {
+        TicketPrice price = new BasePrice(event, section);
+        if (event.getType() == Event.Type.PREMIUM_LIVE_EVENT) {
+            price = new PremiumEventSurcharge(price);
+        }
+        if (discount != Discount.Type.NONE) {
+            price = new Discount(price, discount);
+        }
+        price = new ServiceFee(price);
+        return price;
     }
 
     private void saveNewTicket(int eventId, String buyerName, Ticket.Section section, long price) {
