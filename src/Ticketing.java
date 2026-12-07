@@ -15,7 +15,8 @@ public class Ticketing extends Department {
         return List.of("Sell Ticket",
                 "View Tickets",
                 "Set Event Price",
-                "Refund Ticket");
+                "Refund Ticket",
+                "Look Up Tickets by Buyer");
     }
 
     @Override
@@ -25,6 +26,7 @@ public class Ticketing extends Department {
             case 1 -> viewTickets(in);
             case 2 -> setEventPrice(in);
             case 3 -> refundTicket(in);
+            case 4 -> lookUpByBuyer(in);
         }
     }
 
@@ -52,7 +54,16 @@ public class Ticketing extends Department {
 
         Ticket.Section section = askSection(in, event, openSections);
         String buyerName = askText(in, "Buyer name: ", null);
-        long price = Ticket.priceFor(event, section);
+        Discount.Type discount = askOption(in, "Discount", Discount.Type.values());
+
+        // Decorator pattern: wrap the base price in each rule that applies to this sale
+        TicketPrice ticketPrice = priceSale(event, section, discount);
+        long price = ticketPrice.cost();
+        System.out.println("Price breakdown:");
+        for (String line : ticketPrice.breakdown()) {
+            System.out.println("  " + line);
+        }
+        System.out.println("  Total: $" + price);
 
         String confirm = askText(in, "Sell " + section + " ticket to " + buyerName
                 + " for $" + price + "? (y/n): ", null);
@@ -61,6 +72,20 @@ public class Ticketing extends Department {
             return;
         }
         saveNewTicket(event.getId(), buyerName, section, price);
+    }
+
+    // Builds the price for one sale by stacking decorators on the base price.
+    // Order: event surcharge, then discount, then service fee (so the fee is never discounted)
+    private TicketPrice priceSale(Event event, Ticket.Section section, Discount.Type discount) {
+        TicketPrice price = new BasePrice(event, section);
+        if (event.getType() == Event.Type.PREMIUM_LIVE_EVENT) {
+            price = new PremiumEventSurcharge(price);
+        }
+        if (discount != Discount.Type.NONE) {
+            price = new Discount(price, discount);
+        }
+        price = new ServiceFee(price);
+        return price;
     }
 
     private void saveNewTicket(int eventId, String buyerName, Ticket.Section section, long price) {
@@ -168,6 +193,29 @@ public class Ticketing extends Department {
         for (Ticket t : tickets) {
             System.out.println(t);
         }
+    }
+    private void lookUpByBuyer(Scanner in) {
+        String search = askText(in, "Buyer name (or part of it): ", null).toLowerCase();
+        int found = 0;
+        int refunded = 0;
+        long spent = 0;
+        for (Ticket t : Ticket.loadAll()) {
+            if (!t.getBuyerName().toLowerCase().contains(search)) continue;
+            Event event = Event.findById(t.getEventId());
+            String eventName = event != null ? event.getName() : "Event #" + t.getEventId();
+            System.out.println(t + " | " + eventName);
+            found++;
+            if (t.isRefunded()) {
+                refunded++;
+            } else {
+                spent += t.getPrice();
+            }
+        }
+        if (found == 0) {
+            System.out.println("No tickets for a buyer matching \"" + search + "\".");
+            return;
+        }
+        System.out.println(found + " ticket(s), " + refunded + " refunded. Total spent: $" + String.format("%,d", spent));
     }
 
     // Lists each open section as a numbered choice and asks until the user picks one
