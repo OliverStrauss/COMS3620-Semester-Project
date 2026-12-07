@@ -15,7 +15,8 @@ public class Ticketing extends Department {
         return List.of("Sell Ticket",
                 "View Tickets",
                 "Set Event Price",
-                "Refund Ticket");
+                "Refund Ticket",
+                "Look Up Tickets by Buyer");
     }
 
     @Override
@@ -25,6 +26,7 @@ public class Ticketing extends Department {
             case 1 -> viewTickets(in);
             case 2 -> setEventPrice(in);
             case 3 -> refundTicket(in);
+            case 4 -> lookUpByBuyer(in);
         }
     }
 
@@ -168,6 +170,29 @@ public class Ticketing extends Department {
         for (Ticket t : tickets) {
             System.out.println(t);
         }
+    }
+    private void lookUpByBuyer(Scanner in) {
+        String search = askText(in, "Buyer name (or part of it): ", null).toLowerCase();
+        int found = 0;
+        int refunded = 0;
+        long spent = 0;
+        for (Ticket t : Ticket.loadAll()) {
+            if (!t.getBuyerName().toLowerCase().contains(search)) continue;
+            Event event = Event.findById(t.getEventId());
+            String eventName = event != null ? event.getName() : "Event #" + t.getEventId();
+            System.out.println(t + " | " + eventName);
+            found++;
+            if (t.isRefunded()) {
+                refunded++;
+            } else {
+                spent += t.getPrice();
+            }
+        }
+        if (found == 0) {
+            System.out.println("No tickets for a buyer matching \"" + search + "\".");
+            return;
+        }
+        System.out.println(found + " ticket(s), " + refunded + " refunded. Total spent: $" + String.format("%,d", spent));
     }
 
     // Lists each open section as a numbered choice and asks until the user picks one
